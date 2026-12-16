@@ -162,18 +162,26 @@
         clearFormErrors(form);
 
         Object.entries(errors).forEach(([name, messages]) => {
-            const field = form.querySelector(`[name="${CSS.escape(name)}"]`);
+            let field = form.querySelector(`[name="${CSS.escape(name)}"]`);
+            if (!field && name.includes('.')) {
+                const dotParts = name.split('.');
+                const baseName = dotParts[0];
+                const bracketName = baseName + dotParts.slice(1).map(p => `[${p}]`).join('');
+                field = form.querySelector(`[name="${CSS.escape(bracketName)}"]`)
+                    || form.querySelector(`[name="${CSS.escape(baseName + '[]')}"]`)
+                    || form.querySelector(`[name^="${CSS.escape(baseName)}"]`);
+            }
             if (!field) return;
 
-            const shell = field.closest('.auth-input, .input-shell, .profile-phone-shell, .password-input-shell, .track-input-shell, .checkout-field, .profile-field, label') || field;
+            const shell = field.closest('.auth-input, .input-shell, .profile-phone-shell, .password-input-shell, .track-input-shell, .checkout-field, .profile-field, .seller-field, .refund-form-field, label') || field;
             shell.classList.add('has-error');
             field.classList.add('is-invalid');
 
             const error = document.createElement('small');
-            error.className = 'field-error ajax-field-error';
+            error.className = 'field-error seller-field-error ajax-field-error';
             error.textContent = Array.isArray(messages) ? messages[0] : String(messages);
 
-            const insertionTarget = field.closest('.auth-input, .input-shell, .profile-phone-shell, .password-input-shell, .track-input-shell') || field;
+            const insertionTarget = field.closest('.auth-input, .input-shell, .profile-phone-shell, .password-input-shell, .track-input-shell, .seller-upload-box') || field;
             insertionTarget.insertAdjacentElement('afterend', error);
         });
     };
@@ -290,7 +298,22 @@
         }
     };
 
-    document.addEventListener('submit', (event) => {
+    document.addEventListener('submit', async (event) => {
+        const logoutForm = event.target.closest('[data-ajax-logout]');
+        if (logoutForm) {
+            event.preventDefault();
+            const button = logoutForm.querySelector('button[type="submit"]');
+            setButtonLoading(button, true, 'Logging out…');
+            try {
+                const payload = await request(logoutForm.action, { method: 'POST', form: logoutForm });
+                window.location.assign(payload.redirect_url || '/');
+            } catch (error) {
+                toast(firstError(error.payload, error.message), 'error');
+                setButtonLoading(button, false);
+            }
+            return;
+        }
+
         const form = event.target.closest('.product-card-cart-form, .product-order-form');
         if (!form) return;
         event.preventDefault();

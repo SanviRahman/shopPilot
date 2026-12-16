@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\VendorOrder;
 use App\Services\MarketplaceOrderService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -15,7 +16,7 @@ class CustomerRefundController extends Controller
     {
     }
 
-    public function store(Request $request, string $orderNumber, VendorOrder $vendorOrder): RedirectResponse
+    public function store(Request $request, string $orderNumber, VendorOrder $vendorOrder): JsonResponse|RedirectResponse
     {
         $order = Order::query()
             ->where('order_number', $orderNumber)
@@ -37,6 +38,16 @@ class CustomerRefundController extends Controller
             (int) $request->user('web')->id,
         );
 
-        return back()->with('success', 'Your refund request has been submitted for review.');
+        $message = 'Your refund request has been submitted for review.';
+
+        if ($request->ajax() || $request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => $message,
+                'redirect_url' => route('website.account.orders.show', $orderNumber),
+            ]);
+        }
+
+        return back()->with('success', $message);
     }
 }

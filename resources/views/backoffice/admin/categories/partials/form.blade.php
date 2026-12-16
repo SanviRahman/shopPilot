@@ -42,7 +42,7 @@
                                 </div>
                                 <div class="form-group col-md-6 mb-3">
                                     <label for="cat-parent-id" class="font-weight-600">Parent Category</label>
-                                    <select id="cat-parent-id" name="parent_id" class="custom-select custom-select-sm">
+                                    <select id="cat-parent-id" name="parent_id" class="form-control select2" style="width: 100%;">
                                         <option value="">None (Top Level / Root Category)</option>
                                         @if(isset($treeOptions))
                                             @foreach($treeOptions as $opt)
@@ -50,7 +50,7 @@
                                             @endforeach
                                         @endif
                                     </select>
-                                    <small class="form-text text-muted">Select a parent to create a sub-category.</small>
+                                    <small class="form-text text-muted">Select a parent or leave None for a top-level category.</small>
                                     <div class="invalid-feedback d-block" id="err-parent_id"></div>
                                 </div>
                                 <div class="form-group col-md-6 mb-3">

@@ -1,6 +1,7 @@
 @extends('layouts.admin')
 
 @section('meta_title', 'Category Management')
+@section('plugins.Select2', true)
 
 @section('page_content')
     <div class="row align-items-center justify-content-between mb-3">
@@ -48,7 +49,22 @@
                         </select>
                     </div>
                 </div>
-                <div class="col-12 col-md-6 mb-2 mb-md-0">
+                <div class="col-12 col-md-4 mb-2 mb-md-0">
+                    <div class="input-group input-group-sm">
+                        <div class="input-group-prepend">
+                            <span class="input-group-text bg-light border-right-0"><i class="fas fa-sitemap text-muted"></i></span>
+                        </div>
+                        <select name="category_id" id="category-tree-filter" class="form-control select2 border-left-0" style="width: calc(100% - 38px);">
+                            <option value="">All Categories (Tree View)</option>
+                            @if(isset($treeOptions))
+                                @foreach($treeOptions as $opt)
+                                    <option value="{{ $opt['id'] }}">{{ $opt['indent'] }}{{ $opt['name'] }}</option>
+                                @endforeach
+                            @endif
+                        </select>
+                    </div>
+                </div>
+                <div class="col-12 col-md-4 mb-2 mb-md-0">
                     <div class="input-group input-group-sm">
                         <div class="input-group-prepend">
                             <span class="input-group-text bg-light border-right-0"><i class="fas fa-search text-muted"></i></span>
@@ -56,8 +72,8 @@
                         <input type="search" name="search" id="category-search" class="form-control border-left-0" placeholder="Search by category name or slug...">
                     </div>
                 </div>
-                <div class="col-12 col-md-3 text-md-right">
-                    <button type="button" id="btnResetFilter" class="btn btn-light btn-sm border"><i class="fas fa-redo-alt mr-1"></i> Reset</button>
+                <div class="col-12 col-md-1 text-md-right">
+                    <button type="button" id="btnResetFilter" class="btn btn-light btn-sm border btn-block"><i class="fas fa-redo-alt mr-1"></i> Reset</button>
                 </div>
             </form>
         </div>

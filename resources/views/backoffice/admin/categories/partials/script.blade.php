@@ -2,6 +2,72 @@
 <script>
 $(function () {
     const fetchUrl = '{{ $fetchUrl }}';
+    const defaultTreeOptions = @json($treeOptions ?? []);
+
+    // Custom renderer for Category Tree Select2 options to display the exact FontAwesome tree elbow icon
+    function formatCategoryTreeOption(item) {
+        if (!item.id) {
+            return item.text;
+        }
+        const text = item.text || '';
+        if (text.indexOf('↳') !== -1) {
+            const parts = text.split('↳');
+            const prefix = parts[0] || '';
+            const label = parts.slice(1).join('↳').trim();
+            return $(
+                '<span>' +
+                    prefix +
+                    '<i class="fas fa-level-up-alt fa-rotate-90 text-muted mr-1" style="font-size: 0.85em;"></i> ' +
+                    label +
+                '</span>'
+            );
+        }
+        return item.text;
+    }
+
+    function formatCategoryTreeSelection(item) {
+        if (!item.id) {
+            return item.text;
+        }
+        const text = item.text || '';
+        if (text.indexOf('↳') !== -1) {
+            const parts = text.split('↳');
+            const label = parts.slice(1).join('↳').trim().split(' (')[0];
+            return $(
+                '<span><i class="fas fa-level-up-alt fa-rotate-90 text-muted mr-1" style="font-size: 0.85em;"></i> ' + label + '</span>'
+            );
+        }
+        return item.text;
+    }
+
+    // Initialize Category Tree Select2 Filter on Index
+    if ($('#category-tree-filter').length) {
+        $('#category-tree-filter').select2({
+            width: '100%',
+            allowClear: true,
+            placeholder: 'All Categories (Tree View)',
+            templateResult: formatCategoryTreeOption,
+            templateSelection: formatCategoryTreeSelection
+        }).on('change', function () {
+            reloadTable();
+        });
+    }
+
+    // Initialize Parent Category Select2 in Modal
+    if ($('#cat-parent-id').length) {
+        $('#cat-parent-id').select2({
+            dropdownParent: $('#categoryFormModal'),
+            width: '100%',
+            allowClear: true,
+            placeholder: 'None (Top Level / Root Category)',
+            templateResult: formatCategoryTreeOption,
+            templateSelection: formatCategoryTreeSelection
+        });
+    }
+
+    $('#categoryFormModal').on('hidden.bs.modal', function () {
+        $('#cat-parent-id').select2('close');
+    });
 
     // Initialize Drag & Drop Sortable
     function initDragDropSortable() {
@@ -81,6 +147,9 @@ $(function () {
 
     $('#btnResetFilter').on('click', function () {
         $('#filterForm')[0].reset();
+        $('#category-tree-filter').val('').trigger('change.select2');
+        $('#category-status-filter').val('');
+        $('#category-search').val('');
         reloadTable();
     });
 
@@ -115,8 +184,15 @@ $(function () {
         $('#categoryFormMethod').val('POST');
         $('#categoryAjaxForm').attr('action', '{{ route("admin.categories.store") }}');
         $('#categoryFormModalTitle span').text('Create Category');
-        $('#cat-parent-id option').prop('disabled', false);
-        $('#cat-parent-id').val('');
+
+        // Reset parent select with fresh default tree options
+        const parentSelect = $('#cat-parent-id').empty();
+        parentSelect.append('<option value="">None (Top Level / Root Category)</option>');
+        defaultTreeOptions.forEach(opt => {
+            parentSelect.append(`<option value="${opt.id}">${opt.indent}${opt.name}</option>`);
+        });
+        parentSelect.val('').trigger('change.select2');
+
         $('#categoryFormModal').modal('show');
     });
 
@@ -151,11 +227,12 @@ $(function () {
                         c.tree_options.forEach(opt => {
                             const disabledAttr = opt.disabled ? ' disabled' : '';
                             const selectedAttr = (c.parent_id && Number(c.parent_id) === Number(opt.id)) ? ' selected' : '';
-                            const note = opt.disabled ? ' (Disabled - cannot select self or sub-node)' : '';
+                            const note = opt.disabled ? (opt.disabled_reason ? ` (${opt.disabled_reason})` : ' (Disabled)') : '';
                             parentSelect.append(`<option value="${opt.id}"${disabledAttr}${selectedAttr}>${opt.indent}${opt.name}${note}</option>`);
                         });
+                        parentSelect.val(c.parent_id || '').trigger('change.select2');
                     } else {
-                        $('#cat-parent-id').val(c.parent_id || '');
+                        $('#cat-parent-id').val(c.parent_id || '').trigger('change.select2');
                     }
 
                     window.mediaPicker?.setPreview('cat-image', c.image_url || null, c.image_media_name || '');
@@ -207,6 +284,20 @@ $(function () {
                 if (res.success) {
                     $('#categoryFormModal').modal('hide');
                     showAlert(res.message, 'success');
+
+                    if (res.tree_options && Array.isArray(res.tree_options)) {
+                        defaultTreeOptions.length = 0;
+                        res.tree_options.forEach(opt => defaultTreeOptions.push(opt));
+
+                        const currentFilterVal = $('#category-tree-filter').val();
+                        const filterSelect = $('#category-tree-filter').empty();
+                        filterSelect.append('<option value="">All Categories (Tree View)</option>');
+                        res.tree_options.forEach(opt => {
+                            filterSelect.append(`<option value="${opt.id}">${opt.indent}${opt.name}</option>`);
+                        });
+                        filterSelect.val(currentFilterVal).trigger('change.select2');
+                    }
+
                     reloadTable();
                 }
             },

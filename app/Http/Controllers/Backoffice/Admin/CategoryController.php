@@ -71,6 +71,7 @@ class CategoryController extends Controller
                 'success' => true,
                 'message' => 'Category created successfully.',
                 'category' => $category,
+                'tree_options' => Category::getTreeSelectOptions(),
             ]);
         }
 
@@ -168,6 +169,7 @@ class CategoryController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Category updated successfully.',
+                'tree_options' => Category::getTreeSelectOptions(),
             ]);
         }
 
@@ -288,9 +290,21 @@ class CategoryController extends Controller
             ->with('parent')
             ->when($hasProductCategoryColumn, fn ($q) => $q->withCount('products'))
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->toString()))
+            ->when($request->filled('category_id'), function ($query) use ($request) {
+                $catId = (int) $request->input('category_id');
+                $selectedCat = Category::find($catId);
+                if ($selectedCat) {
+                    $familyIds = array_merge([$catId], $selectedCat->allDescendantIds());
+                    $query->whereIn('id', $familyIds);
+                } else {
+                    $query->where('id', $catId);
+                }
+            })
             ->when($request->filled('search'), function ($query) use ($request) {
                 $search = $request->string('search')->trim()->toString();
-                $query->where('name', 'like', "%{$search}%")->orWhere('slug', 'like', "%{$search}%");
+                $query->where(function ($q) use ($search) {
+                    $q->where('name', 'like', "%{$search}%")->orWhere('slug', 'like', "%{$search}%");
+                });
             })
             ->orderBy('sort_order', 'asc')
             ->latest('id')

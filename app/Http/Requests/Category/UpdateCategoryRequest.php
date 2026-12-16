@@ -37,6 +37,12 @@ class UpdateCategoryRequest extends FormRequest
 
                     if (in_array($parentId, $category->allDescendantIds(), true)) {
                         $fail('A child / descendant category cannot be selected as parent (circular tree reference).');
+                        return;
+                    }
+
+                    $parentCategory = Category::find($parentId);
+                    if ($parentCategory && $parentCategory->getDepth() > $category->getDepth()) {
+                        $fail('A lower-level category cannot be selected as parent.');
                     }
                 },
             ],

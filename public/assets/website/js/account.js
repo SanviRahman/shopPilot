@@ -220,6 +220,50 @@
             return;
         }
 
+        if (form.matches('.seller-application-form')) {
+            event.preventDefault();
+            const button = form.querySelector('button[type="submit"]');
+            ajax().clearFormErrors(form);
+            ajax().setButtonLoading(button, true, 'Submitting…');
+
+            try {
+                const payload = await ajax().request(form.action, { method: 'POST', form });
+                ajax().toast(payload.message || 'Application submitted successfully.');
+                if (payload.redirect_url) {
+                    window.location.assign(payload.redirect_url);
+                }
+            } catch (error) {
+                if (error.status === 422) ajax().showFormErrors(form, error.payload?.errors || {});
+                ajax().toast(ajax().firstError(error.payload, error.message), 'error');
+            } finally {
+                ajax().setButtonLoading(button, false);
+            }
+            return;
+        }
+
+        if (form.matches('.refund-request-card')) {
+            event.preventDefault();
+            const button = form.querySelector('button[type="submit"]');
+            ajax().clearFormErrors(form);
+            ajax().setButtonLoading(button, true, 'Submitting…');
+
+            try {
+                const payload = await ajax().request(form.action, { method: 'POST', form });
+                ajax().toast(payload.message || 'Refund request submitted.');
+                if (payload.redirect_url) {
+                    window.setTimeout(() => window.location.assign(payload.redirect_url), 400);
+                } else {
+                    form.reset();
+                }
+            } catch (error) {
+                if (error.status === 422) ajax().showFormErrors(form, error.payload?.errors || {});
+                ajax().toast(ajax().firstError(error.payload, error.message), 'error');
+            } finally {
+                ajax().setButtonLoading(button, false);
+            }
+            return;
+        }
+
         if (form.matches('[data-profile-form]')) {
             event.preventDefault();
             const button = form.querySelector('button[type="submit"]');

@@ -76,6 +76,27 @@ class Category extends Model implements HasMedia
     }
 
     /**
+     * Get node depth in hierarchy (0 = Root / Top Level).
+     */
+    public function getDepth(): int
+    {
+        $depth = 0;
+        $current = $this;
+        while ($current->parent_id) {
+            $depth++;
+            $current = $current->relationLoaded('parent') && $current->parent
+                ? $current->parent
+                : static::query()->find($current->parent_id);
+
+            if (! $current || $depth > 50) {
+                break;
+            }
+        }
+
+        return $depth;
+    }
+
+    /**
      * Recursively retrieve all descendant category IDs (children, grandchildren, etc.).
      * Used to prevent circular tree loops.
      *
@@ -97,9 +118,15 @@ class Category extends Model implements HasMedia
     /**
      * Generate hierarchical category tree options for dropdown selects.
      *
-     * @param int|null $excludeCategoryId Category ID being edited (to disable itself and all its descendants)
+     * Rules for editing a category ($excludeCategoryId):
+     * 1. Target cannot be its own parent.
+     * 2. Any descendant (child, grandchild, etc.) cannot be parent (no circular loops).
+     * 3. Any node at a lower tree level (depth > targetDepth) cannot be parent.
+     * 4. Peer nodes at the same level (depth == targetDepth) and upper-level nodes (depth < targetDepth) CAN be parent.
+     *
+     * @param int|null $excludeCategoryId Category ID being edited
      * @param bool $onlyActive Whether to include only active categories
-     * @return array<int, array{id: int, name: string, depth: int, indent: string, disabled: bool, parent_id: int|null}>
+     * @return array<int, array{id: int, name: string, depth: int, indent: string, disabled: bool, disabled_reason: string|null, parent_id: int|null}>
      */
     public static function getTreeSelectOptions(?int $excludeCategoryId = null, bool $onlyActive = false): array
     {
@@ -109,38 +136,75 @@ class Category extends Model implements HasMedia
         }
         $allCategories = $query->get();
 
-        $disabledIds = [];
+        $targetDepth = null;
+        $targetDescendantIds = [];
+
         if ($excludeCategoryId !== null) {
-            $disabledIds[] = $excludeCategoryId;
             $target = $allCategories->firstWhere('id', $excludeCategoryId);
             if ($target) {
-                $disabledIds = array_merge($disabledIds, $target->allDescendantIds());
+                // Calculate target's depth within the loaded collection
+                $depthCount = 0;
+                $curr = $target;
+                while ($curr && $curr->parent_id) {
+                    $depthCount++;
+                    $curr = $allCategories->firstWhere('id', $curr->parent_id);
+                    if ($depthCount > 50) {
+                        break;
+                    }
+                }
+                $targetDepth = $depthCount;
+                $targetDescendantIds = array_map('intval', $target->allDescendantIds());
             }
         }
-        $disabledIds = array_map('intval', array_unique($disabledIds));
 
         $grouped = $allCategories->groupBy(fn ($cat) => (int) ($cat->parent_id ?? 0));
         $options = [];
 
-        $traverse = function (int $parentId, int $depth) use (&$traverse, &$options, $grouped, $disabledIds) {
+        $traverse = function (int $parentId, int $depth) use (
+            &$traverse,
+            &$options,
+            $grouped,
+            $excludeCategoryId,
+            $targetDepth,
+            $targetDescendantIds
+        ) {
             if (! isset($grouped[$parentId])) {
                 return;
             }
 
             foreach ($grouped[$parentId] as $cat) {
-                $isDisabled = in_array((int) $cat->id, $disabledIds, true);
-                $indent = str_repeat('— ', $depth);
+                $catId = (int) $cat->id;
+                $isDisabled = false;
+                $disabledReason = null;
+
+                if ($excludeCategoryId !== null) {
+                    if ($catId === (int) $excludeCategoryId) {
+                        $isDisabled = true;
+                        $disabledReason = 'Cannot select self';
+                    } elseif (in_array($catId, $targetDescendantIds, true)) {
+                        $isDisabled = true;
+                        $disabledReason = 'Cannot select child/descendant';
+                    } elseif ($targetDepth !== null && $depth > $targetDepth) {
+                        $isDisabled = true;
+                        $disabledReason = 'Cannot select lower-level category';
+                    }
+                }
+
+                $indent = $depth > 0
+                    ? str_repeat("\u{00A0}\u{00A0}\u{00A0}\u{00A0}", $depth - 1) . '↳ '
+                    : '';
 
                 $options[] = [
-                    'id' => (int) $cat->id,
+                    'id' => $catId,
                     'name' => $cat->name,
                     'depth' => $depth,
                     'indent' => $indent,
                     'disabled' => $isDisabled,
+                    'disabled_reason' => $disabledReason,
                     'parent_id' => $cat->parent_id ? (int) $cat->parent_id : null,
                 ];
 
-                $traverse((int) $cat->id, $depth + 1);
+                $traverse($catId, $depth + 1);
             }
         };
 

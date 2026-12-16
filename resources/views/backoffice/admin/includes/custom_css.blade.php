@@ -263,4 +263,73 @@
         padding: .2rem .45rem;
         font-size: .75rem;
     }
+
+    /* Select2 integration styling for AdminLTE / Bootstrap 4 */
+    .select2-container--default .select2-selection--single {
+        height: 38px;
+        border: 1px solid #ced4da;
+        border-radius: .25rem;
+        padding: 5px 8px;
+        background-color: #fff;
+    }
+    .select2-container--default .select2-selection--single .select2-selection__rendered {
+        line-height: 26px;
+        color: #495057;
+        padding-left: 2px;
+    }
+    .select2-container--default .select2-selection--single .select2-selection__arrow {
+        height: 36px;
+        right: 8px;
+    }
+    .select2-container--default .select2-selection--single .select2-selection__placeholder {
+        color: #6c757d;
+    }
+    .select2-container--default.select2-container--focus .select2-selection--single {
+        border-color: #80bdff;
+        outline: 0;
+        box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, .25);
+    }
+    /* Input-group integration for category filter in index */
+    .input-group-sm .select2-container--default .select2-selection--single {
+        height: calc(1.8125rem + 2px) !important;
+        padding: 1px 6px !important;
+        font-size: .875rem !important;
+        border-top-left-radius: 0 !important;
+        border-bottom-left-radius: 0 !important;
+    }
+    .input-group-sm .select2-container--default .select2-selection--single .select2-selection__rendered {
+        line-height: 24px !important;
+        font-size: .875rem !important;
+    }
+    .input-group-sm .select2-container--default .select2-selection--single .select2-selection__arrow {
+        height: 26px !important;
+    }
+    .input-group-sm .select2-container {
+        flex: 1 1 auto;
+        width: 1% !important;
+    }
+    /* Select2 Dropdown popup */
+    .select2-dropdown {
+        border: 1px solid #ced4da;
+        border-radius: .25rem;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, .15);
+        z-index: 9999 !important;
+    }
+    .select2-container--default .select2-results__option--highlighted[aria-selected] {
+        background-color: #007bff;
+        color: #fff;
+    }
+    .select2-container--default .select2-results__option[aria-disabled=true] {
+        color: #adb5bd !important;
+        background-color: #f8f9fa !important;
+        cursor: not-allowed !important;
+        font-style: italic;
+    }
+    .select2-results__option i.fa-level-up-alt,
+    .select2-selection__rendered i.fa-level-up-alt {
+        display: inline-block;
+        font-size: 0.85em;
+        vertical-align: middle;
+        margin-right: 4px;
+    }
 </style>
